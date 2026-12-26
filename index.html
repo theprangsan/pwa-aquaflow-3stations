@@ -542,22 +542,29 @@
           { k: "mm04", l: "MM-04 จ่ายออก (ลบ.ม./ชม.)" }
         ]
       },
-      DON: {
-        id: "DON",
-        icon: "🏡",
-        name: "สถานีดอนหญ้านาง",
-        modeNote: "ถังรับจาก MM-05-01 ขนาด 500 ลบ.ม.",
-        tankCap: 500,       // ยืนยันขนาดถัง 500 ลบ.ม. (รับจาก MM-05-01)
-        rawInFixed: 150,    // ปรับอัตราน้ำดิบเข้าคงที่ (ลบ.ม./ชม.)
-        warnHigh: 85, ctrlLow: 50, critLow: 35,
-        defaults: { pct: 72, mm05: 70, mm05_01: 45, dma06: 48 },
-        inputs: [
-          { k: "mm05", l: "MM-05 (ลบ.ม./ชม.)" },
-          { k: "mm05_01", l: "MM-05-01 เข้าถัง (ลบ.ม./ชม.)" },
-          { k: "dma06", l: "DMA-06 รับต่อ (ลบ.ม./ชม.)" }
-        ]
-      }
-    };
+
+    DON: {
+  id: "DON",
+  icon: "🏡",
+  name: "สถานีดอนหญ้านาง",
+  modeNote: "ถังหลัก 1,000 ลบ.ม. • แยกพื้นที่เหลือจาก MM-05 และโซนพรเจริญ (500 ลบ.ม.)",
+  tankCap: 1000,
+  rawInFixed: 100,
+  warnHigh: 95, ctrlLow: 70, critLow: 50,
+  phonTank: {
+    label: "ถังจ่ายน้ำพรเจริญ (MM-05-01)",
+    tankCap: 500,
+    warnHigh: 90, ctrlLow: 60, critLow: 40,
+    defaults: { pct: 70, mm05: 70, mm05_out: 10, mm05_01: 45, dma06: 48 }
+  },
+  defaults: { pct: 72, mm05: 70, mm05_out: 10, mm05_01: 45, dma06: 48 },
+  inputs: [
+    { k: "mm05", l: "MM-05 รวม (ลบ.ม./ชม.)" },
+    { k: "mm05_out", l: "MM-05 จ่ายออก/ใช้สาย (ลบ.ม./ชม.)" },
+    { k: "mm05_01", l: "MM-05-01 เข้าถัง 500 (ลบ.ม./ชม.)" },
+    { k: "dma06", l: "DMA-06 จ่ายออก (ลบ.ม./ชม.)" }
+  ]
+};
 
     function todayThai() {
       const d = new Date();
@@ -693,93 +700,153 @@
       evalCurrent();
     }
 
-    function evalCurrent() {
-      if (!activeStation) return null;
-      const st = CONFIG[activeStation];
-      const pct = Math.max(0, Math.min(100, Number(document.getElementById("in-pct").value || 0)));
-      const tHHMM = document.getElementById("in-time").value || nowTimeHHMM();
-      const dt = buildDateWithTime(tHHMM);
-      const tou = getTOU(dt);
+function evalCurrent() {
+  if (!activeStation) return null;
+  const st = CONFIG[activeStation];
+  const pct = Math.max(0, Math.min(100, Number(document.getElementById("in-pct").value || 0)));
+  const tHHMM = document.getElementById("in-time").value || nowTimeHHMM();
+  const dt = buildDateWithTime(tHHMM);
+  const tou = getTOU(dt);
 
-      const vNow = (pct / 100) * st.tankCap;
-      const freeM3 = st.tankCap - vNow;
-      const ctrlM3 = (st.ctrlLow / 100) * st.tankCap;
-      const critM3 = (st.critLow / 100) * st.tankCap;
+  const vNow = (pct / 100) * st.tankCap;
+  const freeM3 = st.tankCap - vNow;
+  const ctrlM3 = (st.ctrlLow / 100) * st.tankCap;
+  const critM3 = (st.critLow / 100) * st.tankCap;
 
-      let qNet = 0;
-      let zoneCheck = "";
-      const flows = {};
-      st.inputs.forEach(f => {
-        flows[f.k] = Number(document.getElementById(`in-${f.k}`).value || 0);
-      });
+  let qNet = 0;
+  let zoneCheck = "";
+  let extraRowsHtml = "";
+  let phonZone = null;
+  let mm05Split = null;
 
-      if (activeStation === "MAIN") {
-        qNet = (st.rawInFixed || 0) - (flows.mm01 + flows.mm02 + flows.mm03);
-        zoneCheck = `จ่ายออกรวม ${(flows.mm01 + flows.mm02 + flows.mm03).toFixed(1)} • น้ำดิบคงที่ ${st.rawInFixed}`;
-      } else if (activeStation === "GOV") {
-        qNet = flows.mm03 - flows.mm04;
-        const ratio = flows.mm03 > 0 ? (flows.mm04 / flows.mm03).toFixed(3) : "-";
-        zoneCheck = `ต่าง ${(flows.mm03 - flows.mm04).toFixed(1)} • Ratio ${ratio}`;
-      } else {
-        qNet = (st.rawInFixed || 0) - (flows.mm05 + flows.mm05_01);
-        zoneCheck = `MM-05-01 (${flows.mm05_01.toFixed(1)}) vs DMA-06 (${flows.dma06.toFixed(1)}) • ต่าง ${(flows.mm05_01 - flows.dma06).toFixed(1)}`;
-      }
+  const flows = {};
+  st.inputs.forEach(f => {
+    const el = document.getElementById(`in-${f.k}`);
+    flows[f.k] = el ? Number(el.value || 0) : 0;
+  });
 
-      let cls = "st-ok", label = "🟢 ปกติ (อยู่ในโซนควบคุม)", eta = "ทรงตัว";
-      if (pct < st.critLow) {
-        cls = "st-crit"; label = `🔴 วิกฤต (<${st.critLow}%) เร่งเติมน้ำทันที`; eta = "ต่ำกว่าเกณฑ์วิกฤต";
-      } else if (pct < st.ctrlLow) {
-        cls = "st-warn"; label = `🟡 ต่ำกว่าค่าควบคุม (<${st.ctrlLow}%)`;
-        eta = qNet < 0 ? `ถึง ${st.critLow}% ใน ~${((vNow - critM3) / Math.abs(qNet)).toFixed(1)} ชม.` : "กำลังเติมกลับ";
-      } else if (pct >= st.warnHigh && qNet > 0) {
-        cls = "st-high"; label = `🟠 เสี่ยงล้นถัง (≥${st.warnHigh}%)`;
-        eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
-      } else {
-        if (qNet > 0) eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
-        else if (qNet < 0) eta = `ถึง ${st.ctrlLow}% ใน ~${((vNow - ctrlM3) / Math.abs(qNet)).toFixed(1)} ชม.`;
-      }
+  if (activeStation === "MAIN") {
+    const outSum = (flows.mm01 || 0) + (flows.mm02 || 0) + (flows.mm03 || 0);
+    qNet = (st.rawInFixed || 0) - outSum;
+    zoneCheck = `จ่ายออกรวม ${outSum.toFixed(1)} • น้ำดิบคงที่ ${st.rawInFixed}`;
+  } else if (activeStation === "GOV") {
+    const in3 = flows.mm03 || 0;
+    const out4 = flows.mm04 || 0;
+    qNet = in3 - out4;
+    const ratio = in3 > 0 ? (out4 / in3).toFixed(3) : "-";
+    zoneCheck = `ต่าง ${(in3 - out4).toFixed(1)} • Ratio ${ratio}`;
+  } else {
+    // 🏡 สถานีดอนหญ้านาง + โซนพรเจริญ (ถัง 500 ลบ.ม.)
+    const mm05Total = flows.mm05 || 0;
+    const mm05Out   = flows.mm05_out || 0;
+    const mm05To501 = flows.mm05_01 || 0;
+    const dma06Out  = flows.dma06 || 0;
 
-      document.getElementById("pctView").textContent = `${pct.toFixed(1)}%`;
-      document.getElementById("m3View").textContent = `${vNow.toFixed(0)} / ${st.tankCap.toLocaleString()} ลบ.ม.`;
-      document.getElementById("barFill").style.width = `${pct}%`;
+    // พื้นที่/อัตราที่เหลือจาก MM-05 หลังหักเข้า MM-05-01
+    const remAfter501 = mm05Total - mm05To501;
+    const remAfterOutAnd501 = mm05Total - mm05To501 - mm05Out;
 
-      const pill = document.getElementById("statusPill");
-      pill.className = `status-pill ${cls}`;
-      pill.textContent = label;
+    // ถังหลักดอนหญ้านาง (1,000 ลบ.ม.)
+    qNet = (st.rawInFixed || 0) - mm05Total;
 
-      const rows = document.getElementById("summaryRows");
-      rows.innerHTML = `
-        <div class="row-item"><span>วัน–เวลาตรวจวัด</span><strong>${todayThai()} เวลา ${tHHMM} น.</strong></div>
-        <div class="row-item"><span>พื้นที่ว่างคงเหลือถึง 100%</span><strong>${freeM3.toFixed(0)} ลบ.ม.</strong></div>
-        <div class="row-item"><span>อัตราสุทธิ (Q_net)</span><strong>${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม.</strong></div>
-        <div class="row-item"><span>คาดการณ์เวลา</span><strong>${eta}</strong></div>
-        <div class="row-item"><span>ช่วงค่าไฟ TOU</span><strong>${tou.label}</strong></div>
-        <div class="row-item"><span>คำแนะนำ TOU</span><strong>${tou.tip}</strong></div>
-        <div class="row-item"><span>ตรวจสมดุลมาตร/โซน</span><strong>${zoneCheck}</strong></div>
-      `;
-      rows.dataset.copy = [
-        `${st.icon} [${st.name}] ${label}`,
-        `ผู้บันทึก: รหัส ${staffId} | เวลา: ${todayThai()} ${tHHMM} น.`,
-        `ระดับจริง: ${pct.toFixed(1)}% (${vNow.toFixed(0)}/${st.tankCap} ลบ.ม.) | ที่ว่าง ${freeM3.toFixed(0)} ลบ.ม.`,
-        `Q_net: ${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม. | ${eta}`,
-        `TOU: ${tou.label} | อ้างอิง: ${REF_DATES}`,
-        zoneCheck
-      ].join("\n");
+    // ถังพรเจริญ (500 ลบ.ม.) รับจาก MM-05-01 จ่ายต่อ DMA-06
+    const phonCap = st.phonTank ? st.phonTank.tankCap : 500;
+    const phonPctEl = document.getElementById("in-phon-pct");
+    const phonPct = Math.max(0, Math.min(100, Number(phonPctEl ? phonPctEl.value : (st.phonTank?.defaults?.pct ?? 70))));
+    const phonM3 = (phonPct / 100) * phonCap;
+    const phonQNet = mm05To501 - dma06Out;
 
-      document.getElementById("touBadge").textContent = `TOU: ${tou.label}`;
-      return {
-        staffCode: staffId,
-        stationId: activeStation,
-        measureDateTime: `${todayThai()} ${tHHMM}`,
-        tankPct: pct,
-        tankCap: st.tankCap,
-        qNet: +qNet.toFixed(1),
-        statusLabel: label,
-        touLabel: tou.label,
-        refDateRange: REF_DATES,
-        flows
-      };
-    }
+    const phonPctView = document.getElementById("phonPctView");
+    const phonM3View = document.getElementById("phonM3View");
+    const phonBarFill = document.getElementById("phonBarFill");
+    const phonQNetView = document.getElementById("phonQNetView");
+    if (phonPctView) phonPctView.textContent = `${phonPct.toFixed(1)}%`;
+    if (phonM3View) phonM3View.textContent = `${phonM3.toFixed(0)} / ${phonCap} ลบ.ม.`;
+    if (phonBarFill) phonBarFill.style.width = `${phonPct}%`;
+    if (phonQNetView) phonQNetView.textContent = `${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)} ลบ.ม./ชม.`;
+
+    zoneCheck = `เหลือจาก MM-05 (หัก MM-05-01): ${remAfter501 >= 0 ? "+" : ""}${remAfter501.toFixed(1)} • ถัง 500 Q_net ${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)}`;
+    extraRowsHtml = `
+      <div class="row-item"><span>พื้นที่เหลือจาก MM-05 (หัก MM-05-01)</span><strong>${remAfter501 >= 0 ? "+" : ""}${remAfter501.toFixed(1)} ลบ.ม./ชม.</strong></div>
+      <div class="row-item"><span>คงเหลือหลังหักจ่ายออก MM-05</span><strong>${remAfterOutAnd501 >= 0 ? "+" : ""}${remAfterOutAnd501.toFixed(1)} ลบ.ม./ชม.</strong></div>
+      <div class="row-item"><span>สมดุลถังพรเจริญ 500 ลบ.ม. (MM-05-01 − DMA-06)</span><strong>${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)} ลบ.ม./ชม.</strong></div>
+    `;
+
+    mm05Split = {
+      mm05Total: +mm05Total.toFixed(1),
+      mm05Out: +mm05Out.toFixed(1),
+      mm05To501: +mm05To501.toFixed(1),
+      remAfter501: +remAfter501.toFixed(1),
+      remAfterOutAnd501: +remAfterOutAnd501.toFixed(1)
+    };
+    phonZone = {
+      tankCap: phonCap,
+      pct: phonPct,
+      m3: +phonM3.toFixed(1),
+      qNet: +phonQNet.toFixed(1),
+      route: "MM-05 -> MM-05-01 -> DMA-06"
+    };
+  }
+
+  let cls = "st-ok", label = "🟢 ปกติ (อยู่ในโซนควบคุม)", eta = "ทรงตัว";
+  if (pct < st.critLow) {
+    cls = "st-crit"; label = `🔴 วิกฤต (<${st.critLow}%) เร่งเติมน้ำทันที`; eta = "ต่ำกว่าเกณฑ์วิกฤต";
+  } else if (pct < st.ctrlLow) {
+    cls = "st-warn"; label = `🟡 ต่ำกว่าค่าควบคุม (<${st.ctrlLow}%)`;
+    eta = qNet < 0 ? `ถึง ${st.critLow}% ใน ~${((vNow - critM3) / Math.abs(qNet)).toFixed(1)} ชม.` : "กำลังเติมกลับ";
+  } else if (pct >= st.warnHigh && qNet > 0) {
+    cls = "st-high"; label = `🟠 เสี่ยงล้นถัง (≥${st.warnHigh}%)`;
+    eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
+  } else {
+    if (qNet > 0) eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
+    else if (qNet < 0) eta = `ถึง ${st.ctrlLow}% ใน ~${((vNow - ctrlM3) / Math.abs(qNet)).toFixed(1)} ชม.`;
+  }
+
+  document.getElementById("pctView").textContent = `${pct.toFixed(1)}%`;
+  document.getElementById("m3View").textContent = `${vNow.toFixed(0)} / ${st.tankCap.toLocaleString()} ลบ.ม.`;
+  document.getElementById("barFill").style.width = `${pct}%`;
+
+  const pill = document.getElementById("statusPill");
+  pill.className = `status-pill ${cls}`;
+  pill.textContent = label;
+
+  const rows = document.getElementById("summaryRows");
+  rows.innerHTML = `
+    <div class="row-item"><span>วัน–เวลาตรวจวัด</span><strong>${todayThai()} เวลา ${tHHMM} น.</strong></div>
+    <div class="row-item"><span>พื้นที่ว่างคงเหลือถึง 100%</span><strong>${freeM3.toFixed(0)} ลบ.ม.</strong></div>
+    <div class="row-item"><span>อัตราสุทธิถังหลัก (Q_net)</span><strong>${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม.</strong></div>
+    ${extraRowsHtml}
+    <div class="row-item"><span>คาดการณ์เวลา</span><strong>${eta}</strong></div>
+    <div class="row-item"><span>ช่วงค่าไฟ TOU</span><strong>${tou.label}</strong></div>
+    <div class="row-item"><span>คำแนะนำ TOU</span><strong>${tou.tip}</strong></div>
+    <div class="row-item"><span>ตรวจสมดุลมาตร/โซน</span><strong>${zoneCheck}</strong></div>
+  `;
+  rows.dataset.copy = [
+    `${st.icon} [${st.name}] ${label}`,
+    `ผู้บันทึก: รหัส ${staffId} | เวลา: ${todayThai()} ${tHHMM} น.`,
+    `ระดับจริง: ${pct.toFixed(1)}% (${vNow.toFixed(0)}/${st.tankCap} ลบ.ม.) | ที่ว่าง ${freeM3.toFixed(0)} ลบ.ม.`,
+    `Q_net ถังหลัก: ${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม. | ${eta}`,
+    mm05Split ? `MM-05 เหลือหัก MM-05-01: ${mm05Split.remAfter501} (หักจ่ายออก ${mm05Split.mm05Out} → ${mm05Split.remAfterOutAnd501})` : "",
+    phonZone ? `ถังพรเจริญ 500 ลบ.ม.: ${phonZone.pct.toFixed(1)}% (${phonZone.m3} ลบ.ม.) | Q_net ${phonZone.qNet >= 0 ? "+" : ""}${phonZone.qNet}` : "",
+    `TOU: ${tou.label} | อ้างอิง: ${REF_DATES}`,
+    zoneCheck
+  ].filter(Boolean).join("\n");
+
+  document.getElementById("touBadge").textContent = `TOU: ${tou.label}`;
+  return {
+    staffCode: staffId,
+    stationId: activeStation,
+    measureDateTime: `${todayThai()} ${tHHMM}`,
+    tankPct: pct,
+    tankCap: st.tankCap,
+    qNet: +qNet.toFixed(1),
+    statusLabel: label,
+    touLabel: tou.label,
+    refDateRange: REF_DATES,
+    flows: { ...flows, ...(mm05Split ? { mm05Split } : {}), ...(phonZone ? { phonZone } : {}) }
+  };
+}
+
 
     async function saveAndEval() {
       const payload = evalCurrent();
