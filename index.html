@@ -606,42 +606,149 @@
       });
     }
 
-    function enterStation() {
-      const code = document.getElementById("staffCode").value.trim();
-      const errEl = document.getElementById("homeError");
-      if (!/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
-        errEl.textContent = "กรุณากรอกรหัสพนักงานให้ถูกต้อง (2–20 ตัว)";
-        document.getElementById("staffCode").focus();
-        return;
-      }
-      errEl.textContent = "";
-      staffId = code;
-      localStorage.setItem("pwa_staff_code", staffId);
-      activeStation = pickedStation;
+  let sessionStaffCode = "";
+let sessionToken = "";
 
-      renderStationScreen(activeStation);
-      document.getElementById("screen-HOME").classList.remove("active");
-      document.getElementById("screen-STATION").classList.add("active");
-      document.getElementById("dock").classList.add("show");
+async function enterStation() {
+  const code = document.getElementById("staffCode").value.trim();
+  const pin = document.getElementById("staffPin").value.trim();
+  const errEl = document.getElementById("homeError");
 
-      const st = CONFIG[activeStation];
-      document.getElementById("heroTitle").textContent = `${st.icon} ${st.name}`;
-      const badge = document.getElementById("staffBadge");
-      badge.textContent = `• รหัสพนักงาน: ${staffId}`;
-      badge.style.display = "inline";
-      document.getElementById("btnSwitch").style.display = "inline-block";
-      showToast(`เปิดหน้าต่าง ${st.name} แล้ว`);
+  if (!/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
+    errEl.textContent = "กรุณากรอกรหัสพนักงานให้ถูกต้อง (2–20 ตัว)";
+    document.getElementById("staffCode").focus();
+    return;
+  }
+  if (!/^\d{4,6}$/.test(pin)) {
+    errEl.textContent = "กรุณากรอกรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)";
+    document.getElementById("staffPin").focus();
+    return;
+  }
+  if (!isValidGasUrl(API_URL)) {
+    errEl.textContent = "ยังไม่ได้ตั้งค่า URL ระบบหลังบ้านที่ถูกต้อง";
+    return;
+  }
+
+  errEl.textContent = "กำลังตรวจสอบสิทธิ์...";
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "login",
+        staffCode: code,
+        pin,
+        stationId: pickedStation,
+        requestId: genRequestId()
+      })
+    });
+    const data = await res.json();
+    if (!data || !data.ok || !data.sessionToken) {
+      errEl.textContent = data?.error === "LOCKED_TRY_LATER"
+        ? "กรอกผิดเกินกำหนด กรุณารอ 5 นาทีแล้วลองใหม่"
+        : "รหัสพนักงานหรือ PIN ไม่ถูกต้อง";
+      document.getElementById("staffPin").value = "";
+      return;
     }
 
-    function goHome() {
-      activeStation = null;
-      document.getElementById("screen-STATION").classList.remove("active");
-      document.getElementById("screen-HOME").classList.add("active");
-      document.getElementById("dock").classList.remove("show");
-      document.getElementById("heroTitle").textContent = "🔐 เข้าสู่ระบบและเลือกสถานี";
-      document.getElementById("staffBadge").style.display = "none";
-      document.getElementById("btnSwitch").style.display = "none";
+    // ล้าง PIN ทิ้งทันทีหลังได้รับ Session Token
+    document.getElementById("staffPin").value = "";
+    errEl.textContent = "";
+    sessionStaffCode = code;
+    sessionToken = data.sessionToken;
+    activeStation = pickedStation;
+
+    renderStationScreen(activeStation);
+    document.getElementById("screen-HOME").classList.remove("active");
+    document.getElementById("screen-STATION").classList.add("active");
+    document.getElementById("dock").classList.add("show");
+
+    const st = CONFIG[activeStation];
+    document.getElementById("heroTitle").textContent = `${st.icon} ${st.name}`;
+    const badge = document.getElementById("staffBadge");
+    badge.textContent = `• รหัสพนักงาน: ${sessionStaffCode}`;
+    badge.style.display = "inline";
+    document.getElementById("btnSwitch").style.display = "inline-block";
+    showToast(`เข้าสู่ระบบ ${st.name} แล้ว`);
+  } catch (_) {
+    errEl.textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ CORS";
+  }
+}
+
+async function goHome() {
+  if (sessionToken && isValidGasUrl(API_URL)) {
+    try {
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "logout", sessionToken, requestId: genRequestId() })
+      });
+    } catch (_) {}
+  }
+  activeStation = null;
+  sessionStaffCode = "";
+  sessionToken = "";
+  const pinEl = document.getElementById("staffPin");
+  if (pinEl) pinEl.value = "";
+  document.getElementById("screen-STATION").classList.remove("active");
+  document.getElementById("screen-HOME").classList.add("active");
+  document.getElementById("dock").classList.remove("show");
+  document.getElementById("heroTitle").textContent = "🔐 เข้าสู่ระบบและเลือกสถานี";
+  document.getElementById("staffBadge").style.display = "none";
+  document.getElementById("btnSwitch").style.display = "none";
+}
+
+async function saveAndEval() {
+  if (isSaving) return;
+  const payload = evalCurrent();
+  if (!payload) return;
+  if (!sessionToken) {
+    showToast("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+    goHome();
+    return;
+  }
+
+  isSaving = true;
+  const btn = document.getElementById("saveBtn");
+  const dockBtn = document.getElementById("dockSaveBtn");
+  if (btn) btn.disabled = true;
+  if (dockBtn) dockBtn.disabled = true;
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "save_log",
+        sessionToken,
+        measureDateTime: payload.measureDateTime,
+        tankPct: payload.tankPct,
+        qNet: payload.qNet,
+        statusLabel: payload.statusLabel,
+        touLabel: payload.touLabel,
+        refDateRange: payload.refDateRange,
+        flows: payload.flows,
+        requestId: genRequestId()
+      })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      showToast(`บันทึกสำเร็จ: ${CONFIG[activeStation].name}`);
+    } else if (data?.error === "SESSION_EXPIRED") {
+      showToast("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+      goHome();
+    } else {
+      showToast(`บันทึกไม่สำเร็จ (${data?.error || "ตรวจสอบข้อมูล"})`);
     }
+  } catch (_) {
+    showToast("รอตรวจสอบ: ไม่สามารถยืนยันผลตอบกลับจากเซิร์ฟเวอร์");
+  } finally {
+    isSaving = false;
+    if (btn) btn.disabled = false;
+    if (dockBtn) dockBtn.disabled = false;
+  }
+}
+
 
     function renderStationScreen(id) {
       const st = CONFIG[id];
