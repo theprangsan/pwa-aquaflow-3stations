@@ -348,7 +348,7 @@
       <div class="ui-card">
         <div class="card-top">
           <h2>👤 ยืนยันตัวตนเจ้าหน้าที่</h2>
-          <span class="date-tag" id="refDateHome">อ้างอิง: 19/12/2026 - 25/12/2026</span>
+          //<span class="date-tag" id="refDateHome">อ้างอิง:        </span>
         </div>
         <div class="field">
           <label for="staffCode">รหัสพนักงาน</label>
@@ -806,8 +806,8 @@
 
         zoneCheck = `เหลือจาก MM-05 (หัก MM-05-01): ${remAfter501 >= 0 ? "+" : ""}${remAfter501.toFixed(1)} • ถัง 500 Q_net ${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)}`;
         extraRowsHtml = `
-          <div class="row-item"><span>พื้นที่เหลือจาก MM-05 (หัก MM-05-01)</span><strong>${esc((remAfter501 >= 0 ? "+" : "") + remAfter501.toFixed(1))} ลบ.ม./ชม.</strong></div>
-          <div class="row-item"><span>คงเหลือหลังหักจ่ายออก MM-05</span><strong>${esc((remAfterOutAnd501 >= 0 ? "+" : "") + remAfterOutAnd501.toFixed(1))} ลบ.ม./ชม.</strong></div>
+          <div class="row-item"><span>จ่ายพื้นที่ MM-05 (หัก MM-05-01)</span><strong>${esc((remAfter501 >= 0 ? "+" : "") + remAfter501.toFixed(1))} ลบ.ม./ชม.</strong></div>
+          <div class="row-item"><span>คงเหลือในถังน้ำใส MM-05</span><strong>${esc((remAfterOutAnd501 >= 0 ? "+" : "") + remAfterOutAnd501.toFixed(1))} ลบ.ม./ชม.</strong></div>
           <div class="row-item"><span>สมดุลถังพรเจริญ 500 ลบ.ม. (MM-05-01 − DMA-06)</span><strong>${esc((phonQNet >= 0 ? "+" : "") + phonQNet.toFixed(1))} ลบ.ม./ชม.</strong></div>
         `;
 
@@ -834,7 +834,7 @@
         cls = "st-warn"; label = `🟡 ต่ำกว่าค่าควบคุม (<${st.ctrlLow}%)`;
         eta = qNet < 0 ? `ถึง ${st.critLow}% ใน ~${((vNow - critM3) / Math.abs(qNet)).toFixed(1)} ชม.` : "กำลังเติมกลับ";
       } else if (pct >= st.warnHigh && qNet > 0) {
-        cls = "st-high"; label = `🟠 เสี่ยงล้นถัง (≥${st.warnHigh}%)`;
+        cls = "st-high"; label = `🟠 เสี่ยงน้ำล้นถัง (≥${st.warnHigh}%)`;
         eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
       } else {
         if (qNet > 0) eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
@@ -864,8 +864,8 @@
         `${st.icon} [${st.name}] ${label}`,
         `ผู้บันทึก: รหัส ${sessionStaffCode} | เวลา: ${todayThai()} ${tHHMM} น.`,
         `ระดับจริง: ${pct.toFixed(1)}% (${vNow.toFixed(0)}/${st.tankCap} ลบ.ม.) | ที่ว่าง ${freeM3.toFixed(0)} ลบ.ม.`,
-        `Q_net ถังหลัก: ${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม. | ${eta}`,
-        mm05Split ? `MM-05 เหลือหัก MM-05-01: ${mm05Split.remAfter501} (หักจ่ายออก ${mm05Split.mm05Out} → ${mm05Split.remAfterOutAnd501})` : "",
+        `ถังดอนหญ้านาง: ${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม. | ${eta}`,
+        mm05Split ? `จ่ายในพื้นที่ MM-05: ${mm05Split.remAfter501} (หักจ่ายออก ${mm05Split.mm05Out} → ${mm05Split.remAfterOutAnd501})` : "",
         phonZone ? `ถังพรเจริญ 500 ลบ.ม.: ${phonZone.pct.toFixed(1)}% (${phonZone.m3} ลบ.ม.) | Q_net ${phonZone.qNet >= 0 ? "+" : ""}${phonZone.qNet}` : "",
         `TOU: ${tou.label} | อ้างอิง: ${REF_DATES}`,
         zoneCheck
