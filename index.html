@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:;" />
-  <title>กปภ.สาขาบึงกาฬ • ระบบเฝ้าระวังถังน้ำใส</title>
+  <title>กปภ.สาขาบึงกาฬ • ระบบบันทึกและเฝ้าระวังน้ำประปา</title>
   <style>
     :root {
       --bg: #edf4fa;
@@ -19,12 +19,16 @@
       --pwa-sky: #239be2;
       --pwa-soft: #e3f1fc;
 
+      --raw-dark: #4e342e;
+      --raw-main: #795548;
+      --raw-hover: #5d4037;
+      --raw-border: #8d6e63;
+      --raw-bg: #efebe9;
+
       --ok: #0d6859;
       --ok-bg: #e1f5f1;
       --warn: #9a4a06;
       --warn-bg: #fef0c7;
-      --high: #b43608;
-      --high-bg: #ffe5d0;
       --crit: #a61b1b;
       --crit-bg: #fde2e2;
     }
@@ -93,7 +97,7 @@
 
     .hero-title {
       margin: 14px 0 6px;
-      font-size: 1.38rem;
+      font-size: 1.32rem;
       font-weight: 900;
       display: flex;
       align-items: center;
@@ -147,13 +151,13 @@
 
     .card-top h2 {
       margin: 0;
-      font-size: 1.08rem;
+      font-size: 1.06rem;
       font-weight: 800;
       color: var(--pwa-deep);
     }
 
     .date-tag {
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 800;
       color: var(--pwa-deep);
       background: var(--pwa-soft);
@@ -162,16 +166,18 @@
       white-space: nowrap;
     }
 
+    .step-list { display: grid; gap: 14px; }
+
     .field label {
       display: block;
-      font-size: 0.94rem;
+      font-size: 0.96rem;
       font-weight: 800;
       color: var(--ink);
       margin-bottom: 6px;
     }
 
     .field .hint {
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: var(--muted);
       margin-top: 4px;
@@ -179,7 +185,7 @@
 
     .field input {
       width: 100%;
-      padding: 14px 14px;
+      padding: 14px;
       border-radius: 14px;
       border: 2px solid #b9d1e5;
       font-family: inherit;
@@ -196,8 +202,73 @@
       box-shadow: 0 0 0 3px rgba(0, 111, 185, 0.14);
     }
 
-    .station-cards { display: grid; gap: 12px; margin-top: 10px; }
+    .field input[readonly] {
+      background: #eef2f6;
+      color: #37474f;
+      border-color: #cfd8dc;
+    }
 
+    .raw-box {
+      background: var(--raw-bg);
+      border: 2px solid var(--raw-border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .raw-box label { color: var(--raw-dark); }
+    .raw-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-raw {
+      background: var(--raw-main);
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-raw:hover { background: var(--raw-hover); }
+
+    .mode-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .mode-btn {
+      border: 1.5px solid var(--raw-border);
+      background: #fff;
+      color: var(--raw-dark);
+      border-radius: 10px;
+      padding: 9px 6px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--raw-main);
+      color: #fff;
+      border-color: var(--raw-dark);
+    }
+    .mode-btn.active.emergency {
+      background: var(--crit);
+      border-color: #7f1d1d;
+    }
+    .raw-hint {
+      font-size: 0.82rem;
+      color: #5d4037;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+
+    .station-cards { display: grid; gap: 12px; margin-top: 10px; }
     .station-option {
       width: 100%;
       text-align: left;
@@ -212,13 +283,11 @@
       gap: 14px;
       transition: 0.15s ease;
     }
-
     .station-option.selected {
       background: var(--pwa-soft);
       border-color: var(--pwa-blue);
       box-shadow: 0 6px 16px rgba(0, 111, 185, 0.15);
     }
-
     .st-icon {
       font-size: 1.9rem;
       width: 52px;
@@ -231,28 +300,64 @@
       justify-content: center;
       flex-shrink: 0;
     }
-
-    .st-text strong { display: block; font-size: 1.08rem; font-weight: 900; color: var(--pwa-deep); }
-    .st-text span { display: block; font-size: 0.88rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+    .st-text strong { display: block; font-size: 1.06rem; font-weight: 900; color: var(--pwa-deep); }
+    .st-text span { display: block; font-size: 0.86rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
 
     .error-msg { color: var(--crit); font-size: 0.92rem; font-weight: 800; margin-top: 8px; min-height: 22px; }
 
-    .big-level { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-    .big-level .num { font-size: 2.35rem; font-weight: 900; color: var(--pwa-deep); line-height: 1.1; }
-    .big-level .cap { font-size: 0.98rem; color: var(--muted); font-weight: 800; }
+    .tank-box {
+      padding: 14px;
+      border-radius: 16px;
+      background: #f5faff;
+      border: 1.5px solid #d5e6f5;
+      margin-bottom: 12px;
+    }
+    .tank-box:last-child { margin-bottom: 0; }
+    .tank-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-weight: 800;
+      color: var(--pwa-deep);
+    }
+    .meter-track {
+      position: relative;
+      height: 18px;
+      border-radius: 999px;
+      background: #ddebf7;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pwa-blue), var(--pwa-sky));
+      transition: width 0.25s ease;
+    }
+    .crit-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--crit);
+      z-index: 2;
+    }
+    .tank-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
 
-    .meter-track { height: 16px; border-radius: 999px; background: #ddebf7; overflow: hidden; margin: 8px 0 12px; }
-    .meter-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--pwa-blue), var(--pwa-sky)); transition: width 0.25s ease; }
-
-    .status-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 0.98rem; font-weight: 900; padding: 9px 15px; border-radius: 999px; }
+    .status-pill { display: inline-flex; align-items: center; gap: 8px; font-size: 0.96rem; font-weight: 900; padding: 9px 15px; border-radius: 999px; margin-top: 8px; }
     .st-ok { background: var(--ok-bg); color: var(--ok); }
     .st-warn { background: var(--warn-bg); color: var(--warn); }
-    .st-high { background: var(--high-bg); color: var(--high); }
     .st-crit { background: var(--crit-bg); color: var(--crit); }
 
-    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
     .row-list { display: grid; gap: 10px; }
-
     .row-item {
       display: flex;
       justify-content: space-between;
@@ -262,14 +367,22 @@
       border-radius: 14px;
       background: #f5faff;
       border: 1px solid #d9e8f5;
-      font-size: 0.96rem;
+      font-size: 0.94rem;
     }
-
     .row-item span { font-weight: 700; color: var(--muted); }
     .row-item strong { color: var(--pwa-deep); text-align: right; font-weight: 900; }
 
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+    .rec-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 14px;
+      background: #fff8e1;
+      border: 1.5px solid #f59e0b;
+    }
+    .rec-box h3 { margin: 0 0 8px; font-size: 0.96rem; color: #92400e; }
+    .rec-grid { display: grid; gap: 8px; font-size: 0.9rem; }
 
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
     .btn {
       border: 0;
       border-radius: 16px;
@@ -280,7 +393,6 @@
       cursor: pointer;
     }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
     .btn-primary { background: linear-gradient(135deg, var(--pwa-deep), var(--pwa-blue)); color: #fff; width: 100%; }
     .btn-ghost { background: var(--pwa-soft); color: var(--pwa-deep); border: 1.5px solid #b8d6ee; }
 
@@ -300,7 +412,6 @@
       box-shadow: 0 12px 30px rgba(0, 48, 92, 0.18);
     }
     .dock.show { display: grid; }
-
     .dock-btn { background: none; border: 0; font-family: inherit; font-size: 0.92rem; font-weight: 800; color: var(--pwa-deep); cursor: pointer; padding: 8px; }
     .dock-plus { width: 54px; height: 54px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--pwa-blue), var(--pwa-sky)); color: #fff; font-size: 1.7rem; font-weight: 800; cursor: pointer; box-shadow: 0 8px 18px rgba(0, 111, 185, 0.35); }
 
@@ -324,7 +435,9 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) {
+      .raw-row { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -333,31 +446,32 @@
   <main class="app-frame">
     <header class="hero-wave">
       <div class="hero-top">
-        <div class="brand-badge">💧 กปภ.สาขาบึงกาฬ • ระบบเฝ้าระวังถังน้ำใส</div>
-        <div class="tou-chip" id="touBadge">TOU: --</div>
+        <div class="brand-badge">💧 กปภ.สาขาบึงกาฬ • ระบบบันทึกและเฝ้าระวังน้ำประปา</div>
+        <div class="tou-chip" id="touBadge">ช่วงค่าไฟ: --</div>
       </div>
       <h1 class="hero-title" id="heroTitle">🔐 เข้าสู่ระบบและเลือกสถานี</h1>
       <div class="hero-sub">
         <span id="clockText">วันที่ --/--/----</span>
         <span id="staffBadge" style="display:none"></span>
-        <button type="button" class="switch-user-btn" id="btnSwitch" style="display:none">ออกจากรอบ / เปลี่ยนสถานี</button>
+        <button type="button" class="switch-user-btn" id="btnSwitch" style="display:none">ออกจากระบบ</button>
       </div>
     </header>
 
     <section class="screen active" id="screen-HOME">
       <div class="ui-card">
         <div class="card-top">
-          <h2>👤 ยืนยันตัวตนเจ้าหน้าที่</h2>
-            <span class="date-tag" id="refDateHome">อ้างอิง:</span>
+          <h2>👤 เข้าสู่ระบบเจ้าหน้าที่</h2>
         </div>
-        <div class="field">
-          <label for="staffCode">รหัสพนักงาน</label>
-          <input id="staffCode" type="text" inputmode="text" maxlength="20" placeholder="เช่น 12345" autocomplete="off" />
-        </div>
-        <div class="field" style="margin-top:12px">
-          <label for="staffPin">รหัส PIN ส่วนตัว (4–6 หลัก)</label>
-          <input id="staffPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
-          <div class="hint">ไม่บันทึกข้อมูลยืนยันตัวตนลงในเครื่อง (ปลอดภัยสำหรับเครื่องใช้ร่วมกัน)</div>
+        <div class="step-list">
+          <div class="field">
+            <label for="staffCode">รหัสพนักงาน</label>
+            <input id="staffCode" type="text" inputmode="text" maxlength="20" placeholder="เช่น 12345" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="staffPin">รหัส PIN (4–6 หลัก)</label>
+            <input id="staffPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off" />
+            <div class="hint">ระบบไม่บันทึกรหัส PIN ลงในเครื่อง</div>
+          </div>
         </div>
         <div class="error-msg" id="homeError"></div>
       </div>
@@ -371,31 +485,30 @@
           <button type="button" class="station-option selected" data-id="MAIN">
             <div class="st-icon">🏭</div>
             <div class="st-text">
-              <strong>1. สถานีแม่ข่าย</strong>
-              <span>ถังน้ำใสรวม 3,500 ลบ.ม.</span>
+              <strong>1. สถานีแม่ข่าย (MAIN)</strong>
+              <span>ถังน้ำใส 3,500 ลบ.ม. (วิกฤต 55%)</span>
             </div>
           </button>
 
           <button type="button" class="station-option" data-id="GOV">
             <div class="st-icon">🏛️</div>
             <div class="st-text">
-              <strong>2. สถานีศูนย์ราชการ</strong>
-              <span>ถังน้ำใส 1,000 ลบ.ม.</span>
+              <strong>2. สถานีศูนย์ราชการ (GOV)</strong>
+              <span>ถังน้ำใส 1,000 ลบ.ม. (วิกฤต 35%)</span>
             </div>
           </button>
 
           <button type="button" class="station-option" data-id="DON">
             <div class="st-icon">🏡</div>
             <div class="st-text">
-              <strong>3. สถานีดอนหญ้านาง</strong>
-              <span>ถังน้ำใส 1,000 ลบ.ม. 
-                + โซนพรเจริญ 500 ลบ.ม.</span>
+              <strong>3. สถานีดอนหญ้านาง (DON)</strong>
+              <span>ดอนหญ้านาง 1,000 ลบ.ม. + พรเจริญ 500 ลบ.ม.</span>
             </div>
           </button>
         </div>
 
         <div style="margin-top:16px">
-          <button type="button" class="btn btn-primary" id="btnEnterStation">เข้าสู่หน้าต่างสถานี →</button>
+          <button type="button" class="btn btn-primary" id="btnEnterStation">เข้าสู่หน้าสถานี →</button>
         </div>
       </div>
     </section>
@@ -406,15 +519,13 @@
   <nav class="dock" id="dock">
     <button type="button" class="dock-btn" id="dockCopyBtn">📋 คัดลอกสรุป</button>
     <button type="button" class="dock-plus" id="dockFocusBtn" title="ไปที่ช่องกรอกระดับน้ำ">+</button>
-    <button type="button" class="dock-btn" id="dockSaveBtn">💾 บันทึกผล</button>
+    <button type="button" class="dock-btn" id="dockSaveBtn">💾 บันทึกข้อมูล</button>
   </nav>
 
   <script>
-    // ใส่ URL Web App ของ Google Apps Script (.../exec) เท่านั้น (ห้ามใส่ Token/Secret ในไฟล์นี้)
     const API_URL = "https://script.google.com/macros/s/AKfycbztKudnSepo88zwB8irlyXLksTw9aExd-8ILsw5QvkCNjtIWFGotJYqSIWmyw563KOchg/exec";
     const MAX_FLOW = 2000;
 
-    const REF_DATES = "19/12/2026 - 25/12/2026";
     let pickedStation = "MAIN";
     let activeStation = null;
     let sessionStaffCode = "";
@@ -422,14 +533,19 @@
     let isLoggingIn = false;
     let isSaving = false;
 
+    let rawMode = "NORMAL"; // NORMAL | POWER_OUT | PIPE_BURST
+    let savedNormalRaw = 420;
+    let lastEval = null;
+
     const CONFIG = {
       MAIN: {
         id: "MAIN",
         icon: "🏭",
         name: "สถานีแม่ข่าย",
         tankCap: 3500,
-        rawInFixed: 420,
-        warnHigh: 95, ctrlLow: 65, critLow: 55,
+        critLow: 55,
+        defaultRaw: 420,
+        hasRawWater: true,
         defaults: { pct: 78, mm01: 190, mm02: 112, mm03: 48 },
         inputs: [
           { k: "mm01", l: "MM-01 (ลบ.ม./ชม.)" },
@@ -442,12 +558,13 @@
         icon: "🏛️",
         name: "สถานีศูนย์ราชการ",
         tankCap: 1000,
-        rawInFixed: null,
-        warnHigh: 85, ctrlLow: 50, critLow: 35,
+        critLow: 35,
+        defaultRaw: 0,
+        hasRawWater: false,
         defaults: { pct: 85, mm03: 65, mm04: 40 },
         inputs: [
-          { k: "mm03", l: "MM-03 ส่งเข้า (ลบ.ม./ชม.)" },
-          { k: "mm04", l: "MM-04 จ่ายออก (ลบ.ม./ชม.)" }
+          { k: "mm03", l: "MM-03 รับน้ำจากแม่ข่าย (ลบ.ม./ชม.)" },
+          { k: "mm04", l: "MM-04 จ่ายออกจากถัง (ลบ.ม./ชม.)" }
         ]
       },
       DON: {
@@ -455,19 +572,15 @@
         icon: "🏡",
         name: "สถานีดอนหญ้านาง",
         tankCap: 1000,
-        rawInFixed: 100,
-        warnHigh: 95, ctrlLow: 70, critLow: 50,
-        phonTank: {
-          tankCap: 500,
-          warnHigh: 90, ctrlLow: 60, critLow: 40,
-          defaults: { pct: 70, mm05: 70, mm05_out: 10, mm05_01: 45, dma06: 48 }
-        },
-        defaults: { pct: 72, mm05: 70, mm05_out: 10, mm05_01: 45, dma06: 48 },
+        critLow: 40,
+        defaultRaw: 100,
+        hasRawWater: true,
+        phonTank: { tankCap: 500, critLow: 20, defaultPct: 70 },
+        defaults: { pct: 72, mm05: 70, mm05_01: 45, dma06: 48 },
         inputs: [
-          { k: "mm05", l: "MM-05 รวม (ลบ.ม./ชม.)" },
-          { k: "mm05_out", l: "MM-05 จ่ายออก/ใช้สาย (ลบ.ม./ชม.)" },
-          { k: "mm05_01", l: "MM-05-01 เข้าถัง 500 (ลบ.ม./ชม.)" },
-          { k: "dma06", l: "DMA-06 จ่ายออก (ลบ.ม./ชม.)" }
+          { k: "mm05", l: "MM-05 ออกจากถังดอนหญ้านาง (ลบ.ม./ชม.)" },
+          { k: "mm05_01", l: "MM-05-01 เข้าถังพรเจริญ (ลบ.ม./ชม.)" },
+          { k: "dma06", l: "DMA-06 จ่ายออกจากถังพรเจริญ (ลบ.ม./ชม.)" }
         ]
       }
     };
@@ -479,6 +592,15 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
     }
 
     function todayThai() {
@@ -505,9 +627,9 @@
     function getTOU(d = new Date()) {
       const day = d.getDay();
       const h = d.getHours();
-      if (day === 0 || day === 6) return { label: "Off-Peak (เสาร์-อาทิตย์)", tip: "วันหยุด Off-Peak ทั้งวัน — เน้นคุมระดับถังไม่ให้ล้นและสำรองน้ำให้พร้อม" };
-      if (h >= 9 && h < 22) return { label: "Peak (09:00-22:00)", tip: "ช่วง Peak — ใช้ระดับถังเหนือเกณฑ์ควบคุมเป็นกันชน ชะลอการเร่งเติม" };
-      return { label: "Off-Peak (22:00-09:00)", tip: "ช่วง Off-Peak — เหมาะสำหรับเติมน้ำกลับเข้าสู่โซนควบคุม" };
+      if (day === 0 || day === 6) return { label: "ออฟพีค (ประหยัด • เสาร์-อาทิตย์)" };
+      if (h >= 9 && h < 22) return { label: "พีค (แพง • 09:00-22:00)" };
+      return { label: "ออฟพีค (ประหยัด • 22:00-09:00)" };
     }
 
     function isValidGasUrl(urlStr) {
@@ -526,6 +648,25 @@
       return `req_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
     }
 
+    function clamp(n, min, max) {
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function safeFlowNum(id, fallback = 0) {
+      const el = document.getElementById(id);
+      const n = Number(el ? el.value : fallback);
+      if (!Number.isFinite(n)) return fallback;
+      return clamp(n, 0, MAX_FLOW);
+    }
+
+    function formatTimeToCrit(vNow, vCrit, qNet) {
+      if (vNow <= vCrit) return { text: "ถึงจุดวิกฤตแล้ว (0 ชม.)", hours: 0 };
+      if (qNet >= 0) return { text: "มากกว่า 8 ชั่วโมง", hours: null };
+      const hrs = (vNow - vCrit) / Math.abs(qNet);
+      if (hrs > 8) return { text: "มากกว่า 8 ชั่วโมง", hours: +hrs.toFixed(1) };
+      return { text: `${hrs.toFixed(1)} ชั่วโมง`, hours: +hrs.toFixed(1) };
+    }
+
     function pickOption(id) {
       if (!CONFIG[id]) return;
       pickedStation = id;
@@ -541,24 +682,17 @@
       const errEl = document.getElementById("homeError");
       const btn = document.getElementById("btnEnterStation");
 
-      if (!/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
-        errEl.textContent = "กรุณากรอกรหัสพนักงานให้ถูกต้อง (2–20 ตัว)";
-        document.getElementById("staffCode").focus();
-        return;
-      }
-      if (!/^\d{4,6}$/.test(pin)) {
-        errEl.textContent = "กรุณากรอกรหัส PIN ส่วนตัว (ตัวเลข 4–6 หลัก)";
-        document.getElementById("staffPin").focus();
+      if (!/^[A-Za-z0-9_-]{2,20}$/.test(code) || !/^\d{4,6}$/.test(pin)) {
+        errEl.textContent = "กรุณาเลือกสถานี กรอกรหัสพนักงาน และ PIN (4–6 หลัก) ให้ครบ";
         return;
       }
       if (!isValidGasUrl(API_URL)) {
         errEl.textContent = "ยังไม่ได้ตั้งค่า URL ระบบหลังบ้านที่ถูกต้อง";
-        showToast("ยังไม่ได้ผูก URL API_URL");
         return;
       }
 
       isLoggingIn = true;
-      if (btn) btn.disabled = true;
+      btn.disabled = true;
       errEl.textContent = "กำลังตรวจสอบสิทธิ์...";
 
       try {
@@ -573,16 +707,14 @@
             requestId: genRequestId()
           })
         });
-
         if (!res.ok) {
           errEl.textContent = `ตรวจสอบสิทธิ์ไม่สำเร็จ (HTTP ${res.status})`;
           return;
         }
-
         const data = await res.json();
         if (!data || !data.ok || !data.sessionToken) {
           errEl.textContent = data?.error === "LOCKED_TRY_LATER"
-            ? "กรอกผิดเกินกำหนด กรุณารอ 5 นาทีแล้วลองใหม่"
+            ? "กรอกผิดหลายครั้ง ระบบล็อกชั่วคราว กรุณารอสักครู่"
             : "รหัสพนักงานหรือ PIN ไม่ถูกต้อง";
           document.getElementById("staffPin").value = "";
           return;
@@ -593,6 +725,8 @@
         sessionStaffCode = code;
         sessionToken = data.sessionToken;
         activeStation = pickedStation;
+        rawMode = "NORMAL";
+        savedNormalRaw = CONFIG[activeStation].defaultRaw;
 
         renderStationScreen(activeStation);
         document.getElementById("screen-HOME").classList.remove("active");
@@ -602,15 +736,15 @@
         const st = CONFIG[activeStation];
         document.getElementById("heroTitle").textContent = `${st.icon} ${st.name}`;
         const badge = document.getElementById("staffBadge");
-        badge.textContent = `• รหัสพนักงาน: ${sessionStaffCode}`;
+        badge.textContent = `• รหัส ${sessionStaffCode}`;
         badge.style.display = "inline";
         document.getElementById("btnSwitch").style.display = "inline-block";
-        showToast(`เข้าสู่ระบบ ${st.name} แล้ว`);
+        showToast(`เข้าสู่ ${st.name} แล้ว`);
       } catch (_) {
-        errEl.textContent = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ CORS";
+        errEl.textContent = "เชื่อมต่อระบบไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต";
       } finally {
         isLoggingIn = false;
-        if (btn) btn.disabled = false;
+        btn.disabled = false;
       }
     }
 
@@ -627,8 +761,7 @@
       activeStation = null;
       sessionStaffCode = "";
       sessionToken = "";
-      const pinEl = document.getElementById("staffPin");
-      if (pinEl) pinEl.value = "";
+      document.getElementById("staffPin").value = "";
       document.getElementById("screen-STATION").classList.remove("active");
       document.getElementById("screen-HOME").classList.add("active");
       document.getElementById("dock").classList.remove("show");
@@ -637,92 +770,199 @@
       document.getElementById("btnSwitch").style.display = "none";
     }
 
+    function setRawMode(mode) {
+      const inp = document.getElementById("in-raw");
+      const hint = document.getElementById("rawHint");
+      const btnEdit = document.getElementById("btnRawEdit");
+      if (!inp) return;
+
+      if (mode === "NORMAL") {
+        rawMode = "NORMAL";
+        inp.value = savedNormalRaw;
+        inp.setAttribute("readonly", true);
+        if (btnEdit) btnEdit.textContent = "✏️ แก้ไขค่าน้ำดิบ";
+        if (hint) hint.textContent = "กดปุ่มสีน้ำตาลหากต้องการเปลี่ยนอัตราสูบน้ำดิบของรอบนี้";
+      } else {
+        if (rawMode === "NORMAL") savedNormalRaw = safeFlowNum("in-raw", CONFIG[activeStation].defaultRaw);
+        rawMode = mode;
+        inp.value = 0;
+        inp.setAttribute("readonly", true);
+        if (btnEdit) btnEdit.textContent = "✏️ แก้ไขค่าน้ำดิบ";
+        if (hint) {
+          hint.textContent = mode === "POWER_OUT"
+            ? "⚠️ กำลังจำลองเหตุไฟดับ: น้ำดิบเข้า = 0 ลบ.ม./ชม."
+            : "⚠️ กำลังจำลองเหตุท่อแตก: น้ำดิบเข้า = 0 ลบ.ม./ชม.";
+        }
+      }
+
+      document.querySelectorAll(".mode-btn").forEach(b => {
+        const isAct = b.dataset.mode === rawMode;
+        b.classList.toggle("active", isAct);
+        b.classList.toggle("emergency", isAct && rawMode !== "NORMAL");
+      });
+      evalCurrent();
+    }
+
+    function toggleRawEdit() {
+      const inp = document.getElementById("in-raw");
+      const btn = document.getElementById("btnRawEdit");
+      const hint = document.getElementById("rawHint");
+      if (!inp || !btn) return;
+
+      if (rawMode !== "NORMAL") {
+        setRawMode("NORMAL");
+      }
+
+      if (inp.hasAttribute("readonly")) {
+        inp.removeAttribute("readonly");
+        inp.focus();
+        inp.select();
+        btn.textContent = "✅ ยืนยันค่าน้ำดิบ";
+        if (hint) hint.textContent = "กรอกอัตราสูบน้ำดิบจริง แล้วกดปุ่มสีน้ำตาลเพื่อยืนยัน";
+      } else {
+        savedNormalRaw = safeFlowNum("in-raw", 0);
+        inp.value = savedNormalRaw;
+        inp.setAttribute("readonly", true);
+        btn.textContent = "✏️ แก้ไขค่าน้ำดิบ";
+        if (hint) hint.textContent = "เปลี่ยนอัตราสูบน้ำดิบของรอบนี้แล้ว (จะส่งพร้อมรอบบันทึก)";
+        evalCurrent();
+      }
+    }
+
     function renderStationScreen(id) {
       const st = CONFIG[id];
       const el = document.getElementById("screen-STATION");
-      const phonDef = st.phonTank?.defaults || { pct: 70 };
-      const phonCap = st.phonTank?.tankCap || 500;
+      const phonCap = st.phonTank ? st.phonTank.tankCap : 500;
+      const phonCrit = st.phonTank ? st.phonTank.critLow : 20;
+      const phonDefPct = st.phonTank ? st.phonTank.defaultPct : 70;
 
-      const phonCardHtml = id === "DON" ? `
-        <div class="ui-card" id="phonSubCard">
-          <div class="card-top">
-            <h2>💧 โซนพรเจริญ • ถัง ${esc(phonCap)} ลบ.ม.</h2>
-            <span class="date-tag">MM-05 → MM-05-01 → DMA-06</span>
-          </div>
-          <div class="big-level">
-            <div class="num" id="phonPctView">${Number(phonDef.pct).toFixed(1)}%</div>
-            <div class="cap" id="phonM3View">${((phonDef.pct / 100) * phonCap).toFixed(0)} / ${esc(phonCap)} ลบ.ม.</div>
+      const tanksSummaryHtml = id === "DON" ? `
+        <div class="tank-box">
+          <div class="tank-head">
+            <span>ถังดอนหญ้านาง (${esc(st.tankCap.toLocaleString())} ลบ.ม.)</span>
+            <span id="m3View">0 / ${esc(st.tankCap.toLocaleString())} ลบ.ม.</span>
           </div>
           <div class="meter-track">
-            <div class="meter-fill" id="phonBarFill" style="width:${phonDef.pct}%"></div>
+            <div class="crit-marker" style="left:${st.critLow}%"></div>
+            <div class="meter-fill" id="barFill" style="width:${st.defaults.pct}%"></div>
           </div>
-          <div class="form-grid" style="margin-top:8px">
-            <div class="field">
-              <label for="in-phon-pct">ระดับถังพรเจริญ ${esc(phonCap)} ลบ.ม. (%)</label>
-              <input id="in-phon-pct" type="number" min="0" max="100" step="0.1" value="${phonDef.pct}" />
-            </div>
-            <div class="field">
-              <label>สมดุลโซนพรเจริญ</label>
-              <div class="row-item" style="margin-top:2px">
-                <span>Q_net (MM-05-01 − DMA-06)</span>
-                <strong id="phonQNetView">0.0 ลบ.ม./ชม.</strong>
-              </div>
-            </div>
+          <div class="tank-foot">
+            <span id="pctView">${st.defaults.pct.toFixed(1)}%</span>
+            <span>เกณฑ์วิกฤต ${st.critLow}%</span>
           </div>
+        </div>
+        <div class="tank-box">
+          <div class="tank-head">
+            <span>ถังโซนพรเจริญ (${esc(phonCap)} ลบ.ม.)</span>
+            <span id="phonM3View">0 / ${esc(phonCap)} ลบ.ม.</span>
+          </div>
+          <div class="meter-track">
+            <div class="crit-marker" style="left:${phonCrit}%"></div>
+            <div class="meter-fill" id="phonBarFill" style="width:${phonDefPct}%"></div>
+          </div>
+          <div class="tank-foot">
+            <span id="phonPctView">${phonDefPct.toFixed(1)}%</span>
+            <span>เกณฑ์วิกฤต ${phonCrit}%</span>
+          </div>
+        </div>
+      ` : `
+        <div class="tank-box">
+          <div class="tank-head">
+            <span>${esc(st.name)} (${esc(st.tankCap.toLocaleString())} ลบ.ม.)</span>
+            <span id="m3View">0 / ${esc(st.tankCap.toLocaleString())} ลบ.ม.</span>
+          </div>
+          <div class="meter-track">
+            <div class="crit-marker" style="left:${st.critLow}%"></div>
+            <div class="meter-fill" id="barFill" style="width:${st.defaults.pct}%"></div>
+          </div>
+          <div class="tank-foot">
+            <span id="pctView">${st.defaults.pct.toFixed(1)}%</span>
+            <span>เกณฑ์วิกฤต ${st.critLow}%</span>
+          </div>
+        </div>
+      `;
+
+      const rawBoxHtml = `
+        <div class="raw-box">
+          <label for="in-raw">อัตราสูบน้ำดิบเข้าสถานี (ลบ.ม./ชม.)</label>
+          <div class="raw-row">
+            <input id="in-raw" type="number" min="0" max="${MAX_FLOW}" step="0.1" value="${st.defaultRaw}" readonly />
+            <button type="button" id="btnRawEdit" class="btn-raw">✏️ แก้ไขค่าน้ำดิบ</button>
+          </div>
+          <div class="mode-group">
+            <button type="button" class="mode-btn active" data-mode="NORMAL">ปกติ</button>
+            <button type="button" class="mode-btn" data-mode="POWER_OUT">ไฟดับ</button>
+            <button type="button" class="mode-btn" data-mode="PIPE_BURST">ท่อแตก</button>
+          </div>
+          <div class="raw-hint" id="rawHint">กดปุ่มสีน้ำตาลหากต้องการเปลี่ยนอัตราสูบน้ำดิบของรอบนี้</div>
+        </div>
+      `;
+
+      const phonInputHtml = id === "DON" ? `
+        <div class="field">
+          <label for="in-phon-pct">ปริมาณถังน้ำใส โซนพรเจริญ (%)</label>
+          <input id="in-phon-pct" type="number" min="0" max="100" step="0.1" value="${phonDefPct}" />
+        </div>
+      ` : "";
+
+      const mm05AreaHtml = id === "DON" ? `
+        <div class="row-item">
+          <span>จ่ายน้ำพื้นที่ MM-05 (MM-05 − MM-05-01)</span>
+          <strong id="mm05AreaView">0.0 ลบ.ม./ชม.</strong>
         </div>
       ` : "";
 
       el.innerHTML = `
         <div class="ui-card">
           <div class="card-top">
-            <h2>${esc(st.icon)} ระดับน้ำจริงในถัง (${esc(st.tankCap.toLocaleString())} ลบ.ม.)</h2>
-            <span class="date-tag">อ้างอิง: ${esc(REF_DATES)}</span>
+            <h2>${esc(st.icon)} ระดับน้ำถังใส • ${esc(st.name)}</h2>
           </div>
-          <div class="big-level">
-            <div class="num" id="pctView">${st.defaults.pct.toFixed(1)}%</div>
-            <div class="cap" id="m3View">0 / ${esc(st.tankCap.toLocaleString())} ลบ.ม.</div>
-          </div>
-          <div class="meter-track">
-            <div class="meter-fill" id="barFill" style="width:${st.defaults.pct}%"></div>
-          </div>
+          ${tanksSummaryHtml}
           <span class="status-pill st-ok" id="statusPill">🟢 ปกติ</span>
         </div>
 
-        ${phonCardHtml}
-
         <div class="ui-card">
           <div class="card-top">
-            <h2>📝 กรอกข้อมูลรอบปัจจุบัน</h2>
-            <span class="date-tag">วันที่วันนี้: ${esc(todayThai())}</span>
+            <h2>📝 กรอกข้อมูลทีละขั้นตอน</h2>
+            <span class="date-tag">วันที่ ${esc(todayThai())}</span>
           </div>
-          <div class="form-grid">
+          <div class="step-list">
             <div class="field">
-              <label for="in-pct">ระดับน้ำจริง (%)</label>
+              <label for="in-time">วัน–เวลาตรวจวัด</label>
+              <input id="in-time" type="time" value="${nowTimeHHMM()}" />
+            </div>
+
+            ${st.hasRawWater ? rawBoxHtml : ""}
+
+            <div class="field">
+              <label for="in-pct">ปริมาณถังน้ำใส ${id === "DON" ? "ดอนหญ้านาง " : ""}(%)</label>
               <input id="in-pct" type="number" min="0" max="100" step="0.1" value="${st.defaults.pct}" />
             </div>
-            <div class="field">
-              <label for="in-time">เวลาตรวจวัด (ชม. : นาที)</label>
-              <input id="in-time" type="time" value="${nowTimeHHMM()}" />
-              <div class="hint">ดึงวันที่ปัจจุบัน (${esc(todayThai())}) ให้อัตโนมัติ</div>
-            </div>
+
+            ${phonInputHtml}
+
             ${st.inputs.map(f => `
               <div class="field">
                 <label for="in-${esc(f.k)}">${esc(f.l)}</label>
                 <input id="in-${esc(f.k)}" type="number" min="0" max="${MAX_FLOW}" step="0.1" value="${st.defaults[f.k]}" />
               </div>
             `).join("")}
+
+            ${mm05AreaHtml}
           </div>
+
           <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="saveBtn">ประเมินและบันทึก</button>
-            <button type="button" class="btn btn-ghost" id="copyBtn">คัดลอกแจ้งเตือน</button>
+            <button type="button" class="btn btn-primary" id="saveBtn">บันทึกข้อมูลรอบนี้</button>
+            <button type="button" class="btn btn-ghost" id="copyBtn">คัดลอกสรุป</button>
           </div>
         </div>
 
         <div class="ui-card">
           <div class="card-top">
-            <h2>📊 สรุปผลและคำแนะนำหน้างาน</h2>
+            <h2>📊 สรุปผลและคาดการณ์ 8 ชั่วโมง</h2>
           </div>
           <div class="row-list" id="summaryRows"></div>
+          <div id="recContainer"></div>
         </div>
       `;
 
@@ -730,116 +970,157 @@
         inp.addEventListener("input", evalCurrent);
         inp.addEventListener("change", evalCurrent);
       });
+      document.getElementById("btnRawEdit")?.addEventListener("click", toggleRawEdit);
+      el.querySelectorAll(".mode-btn").forEach(b => {
+        b.addEventListener("click", () => setRawMode(b.dataset.mode));
+      });
       document.getElementById("saveBtn")?.addEventListener("click", saveAndEval);
       document.getElementById("copyBtn")?.addEventListener("click", copySummary);
       evalCurrent();
     }
 
-    function safeFlowNum(id, fallback = 0) {
-      const el = document.getElementById(id);
-      const n = Number(el ? el.value : fallback);
-      if (!Number.isFinite(n)) return fallback;
-      return Math.max(0, Math.min(MAX_FLOW, n));
+    function calcAdjustment(inflow, outCurrent, vNow, vCrit, tankCap, h) {
+      const outTarget = inflow + Math.max(0, (vNow - vCrit) / h);
+      const ratio = outCurrent > 0 ? clamp(outTarget / outCurrent, 0, 1) : 1;
+      const newOut = outCurrent * ratio;
+      const newV = clamp(vNow + (inflow - newOut) * h, 0, tankCap);
+      return { ratio, newV, newPct: (newV / tankCap) * 100 };
     }
 
     function evalCurrent() {
       if (!activeStation) return null;
       const st = CONFIG[activeStation];
-      const pctEl = document.getElementById("in-pct");
-      const rawPct = Number(pctEl ? pctEl.value : st.defaults.pct);
-      const pct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : st.defaults.pct;
-
+      const rawPct = Number(document.getElementById("in-pct")?.value ?? st.defaults.pct);
+      const pct = Number.isFinite(rawPct) ? clamp(rawPct, 0, 100) : st.defaults.pct;
       const tHHMM = document.getElementById("in-time")?.value || nowTimeHHMM();
-      const dt = buildDateWithTime(tHHMM);
-      const tou = getTOU(dt);
+      const tou = getTOU(buildDateWithTime(tHHMM));
+      document.getElementById("touBadge").textContent = `ช่วงค่าไฟ: ${tou.label.split(" ")[0]}`;
 
+      const rawWater = st.hasRawWater ? (rawMode === "NORMAL" ? safeFlowNum("in-raw", st.defaultRaw) : 0) : 0;
       const vNow = (pct / 100) * st.tankCap;
-      const freeM3 = st.tankCap - vNow;
-      const ctrlM3 = (st.ctrlLow / 100) * st.tankCap;
-      const critM3 = (st.critLow / 100) * st.tankCap;
-
-      let qNet = 0;
-      let zoneCheck = "";
-      let extraRowsHtml = "";
-      let phonZone = null;
-      let mm05Split = null;
+      const vCrit = (st.critLow / 100) * st.tankCap;
 
       const flows = {};
-      st.inputs.forEach(f => {
-        flows[f.k] = safeFlowNum(`in-${f.k}`, 0);
-      });
+      st.inputs.forEach(f => { flows[f.k] = safeFlowNum(`in-${f.k}`, 0); });
+      if (st.hasRawWater) flows.rawWater = rawWater;
+
+      let qNet = 0;
+      let tCritMain = null;
+      let extraRows = "";
+      let recHtml = "";
+      let phonPct = "";
+      let phonQNet = 0;
+      let mm05AreaFlow = 0;
+      let statusLevel = "NORMAL";
+      let forecastObj = {};
 
       if (activeStation === "MAIN") {
-        const outSum = (flows.mm01 || 0) + (flows.mm02 || 0) + (flows.mm03 || 0);
-        qNet = (st.rawInFixed || 0) - outSum;
-        zoneCheck = `จ่ายออกรวม ${outSum.toFixed(1)} • น้ำดิบคงที่ ${st.rawInFixed}`;
-      } else if (activeStation === "GOV") {
-        const in3 = flows.mm03 || 0;
-        const out4 = flows.mm04 || 0;
-        qNet = in3 - out4;
-        const ratio = in3 > 0 ? (out4 / in3).toFixed(3) : "-";
-        zoneCheck = `ต่าง ${(in3 - out4).toFixed(1)} • Ratio ${ratio}`;
-      } else {
-        const mm05Total = flows.mm05 || 0;
-        const mm05Out   = flows.mm05_out || 0;
-        const mm05To501 = flows.mm05_01 || 0;
-        const dma06Out  = flows.dma06 || 0;
+        const outSum = flows.mm01 + flows.mm02 + flows.mm03;
+        qNet = rawWater - outSum;
+        tCritMain = formatTimeToCrit(vNow, vCrit, qNet);
+        const v8 = clamp(vNow + qNet * 8, 0, st.tankCap);
 
-        const remAfter501 = mm05Total - mm05To501;
-        const remAfterOutAnd501 = mm05Total - mm05To501 - mm05Out;
-        qNet = (st.rawInFixed || 0) - mm05Total;
+        forecastObj = { hoursToCritMain: tCritMain.hours, pct8h: +((v8 / st.tankCap) * 100).toFixed(1) };
 
-        const phonCap = st.phonTank ? st.phonTank.tankCap : 500;
-        const phonPctEl = document.getElementById("in-phon-pct");
-        const rawPhonPct = Number(phonPctEl ? phonPctEl.value : (st.phonTank?.defaults?.pct ?? 70));
-        const phonPct = Number.isFinite(rawPhonPct) ? Math.max(0, Math.min(100, rawPhonPct)) : 70;
-        const phonM3 = (phonPct / 100) * phonCap;
-        const phonQNet = mm05To501 - dma06Out;
-
-        const phonPctView = document.getElementById("phonPctView");
-        const phonM3View = document.getElementById("phonM3View");
-        const phonBarFill = document.getElementById("phonBarFill");
-        const phonQNetView = document.getElementById("phonQNetView");
-        if (phonPctView) phonPctView.textContent = `${phonPct.toFixed(1)}%`;
-        if (phonM3View) phonM3View.textContent = `${phonM3.toFixed(0)} / ${phonCap} ลบ.ม.`;
-        if (phonBarFill) phonBarFill.style.width = `${phonPct}%`;
-        if (phonQNetView) phonQNetView.textContent = `${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)} ลบ.ม./ชม.`;
-
-        zoneCheck = `เหลือจาก MM-05 (หัก MM-05-01): ${remAfter501 >= 0 ? "+" : ""}${remAfter501.toFixed(1)} • ถัง 500 Q_net ${phonQNet >= 0 ? "+" : ""}${phonQNet.toFixed(1)}`;
-        extraRowsHtml = `
-          <div class="row-item"><span>จ่ายพื้นที่ MM-05 (หัก MM-05-01)</span><strong>${esc((remAfter501 >= 0 ? "+" : "") + remAfter501.toFixed(1))} ลบ.ม./ชม.</strong></div>
-          <div class="row-item"><span>คงเหลือในถังน้ำใส MM-05</span><strong>${esc((remAfterOutAnd501 >= 0 ? "+" : "") + remAfterOutAnd501.toFixed(1))} ลบ.ม./ชม.</strong></div>
-          <div class="row-item"><span>สมดุลถังพรเจริญ 500 ลบ.ม. (MM-05-01 − DMA-06)</span><strong>${esc((phonQNet >= 0 ? "+" : "") + phonQNet.toFixed(1))} ลบ.ม./ชม.</strong></div>
+        if (qNet < 0) {
+          const r1 = calcAdjustment(rawWater, outSum, vNow, vCrit, st.tankCap, 1);
+          const r3 = calcAdjustment(rawWater, outSum, vNow, vCrit, st.tankCap, 3);
+          forecastObj.rec1h = { mm01: +(flows.mm01 * r1.ratio).toFixed(1), mm02: +(flows.mm02 * r1.ratio).toFixed(1), mm03: +(flows.mm03 * r1.ratio).toFixed(1), remPct: +r1.newPct.toFixed(1) };
+          forecastObj.rec3h = { mm01: +(flows.mm01 * r3.ratio).toFixed(1), mm02: +(flows.mm02 * r3.ratio).toFixed(1), mm03: +(flows.mm03 * r3.ratio).toFixed(1), remPct: +r3.newPct.toFixed(1) };
+          recHtml = `
+            <div class="rec-box">
+              <h3>คำแนะนำปรับลดจ่ายน้ำ (ลดทุกมาตรเท่ากัน)</h3>
+              <div class="rec-grid">
+                <div><strong>ชม.ที่ 1:</strong> MM-01 = ${forecastObj.rec1h.mm01} | MM-02 = ${forecastObj.rec1h.mm02} | MM-03 = ${forecastObj.rec1h.mm03} → คงเหลือ ${forecastObj.rec1h.remPct}%</div>
+                <div><strong>ชม.ที่ 3:</strong> MM-01 = ${forecastObj.rec3h.mm01} | MM-02 = ${forecastObj.rec3h.mm02} | MM-03 = ${forecastObj.rec3h.mm03} → คงเหลือ ${forecastObj.rec3h.remPct}%</div>
+              </div>
+            </div>`;
+        }
+        extraRows = `
+          <div class="row-item"><span>คาดการณ์ถังอีก 8 ชม.</span><strong>${((v8 / st.tankCap) * 100).toFixed(1)}% (${v8.toFixed(0)} ลบ.ม.)</strong></div>
+          <div class="row-item"><span>เวลาถึงจุดวิกฤต (${st.critLow}%)</span><strong>${esc(tCritMain.text)}</strong></div>
         `;
+      } else if (activeStation === "GOV") {
+        qNet = flows.mm03 - flows.mm04;
+        tCritMain = formatTimeToCrit(vNow, vCrit, qNet);
+        const v8 = clamp(vNow + qNet * 8, 0, st.tankCap);
+        forecastObj = { hoursToCritMain: tCritMain.hours, pct8h: +((v8 / st.tankCap) * 100).toFixed(1) };
 
-        mm05Split = {
-          mm05Total: +mm05Total.toFixed(1),
-          mm05Out: +mm05Out.toFixed(1),
-          mm05To501: +mm05To501.toFixed(1),
-          remAfter501: +remAfter501.toFixed(1),
-          remAfterOutAnd501: +remAfterOutAnd501.toFixed(1)
+        if (qNet < 0) {
+          const r1 = calcAdjustment(flows.mm03, flows.mm04, vNow, vCrit, st.tankCap, 1);
+          const r3 = calcAdjustment(flows.mm03, flows.mm04, vNow, vCrit, st.tankCap, 3);
+          forecastObj.rec1h = { mm04: +(flows.mm04 * r1.ratio).toFixed(1), remPct: +r1.newPct.toFixed(1) };
+          forecastObj.rec3h = { mm04: +(flows.mm04 * r3.ratio).toFixed(1), remPct: +r3.newPct.toFixed(1) };
+          recHtml = `
+            <div class="rec-box">
+              <h3>คำแนะนำปรับลดจ่ายน้ำ MM-04</h3>
+              <div class="rec-grid">
+                <div><strong>ชม.ที่ 1:</strong> MM-04 = ${forecastObj.rec1h.mm04} ลบ.ม./ชม. → คงเหลือ ${forecastObj.rec1h.remPct}%</div>
+                <div><strong>ชม.ที่ 3:</strong> MM-04 = ${forecastObj.rec3h.mm04} ลบ.ม./ชม. → คงเหลือ ${forecastObj.rec3h.remPct}%</div>
+              </div>
+            </div>`;
+        }
+        extraRows = `
+          <div class="row-item"><span>คาดการณ์ถังอีก 8 ชม.</span><strong>${((v8 / st.tankCap) * 100).toFixed(1)}% (${v8.toFixed(0)} ลบ.ม.)</strong></div>
+          <div class="row-item"><span>เวลาถึงจุดวิกฤต (${st.critLow}%)</span><strong>${esc(tCritMain.text)}</strong></div>
+        `;
+      } else {
+        const phonCap = st.phonTank.tankCap;
+        const phonCritPct = st.phonTank.critLow;
+        const rawPhonPct = Number(document.getElementById("in-phon-pct")?.value ?? st.phonTank.defaultPct);
+        phonPct = Number.isFinite(rawPhonPct) ? clamp(rawPhonPct, 0, 100) : st.phonTank.defaultPct;
+        const phonVNow = (phonPct / 100) * phonCap;
+        const phonVCrit = (phonCritPct / 100) * phonCap;
+
+        mm05AreaFlow = flows.mm05 - flows.mm05_01;
+        qNet = rawWater - flows.mm05;
+        phonQNet = flows.mm05_01 - flows.dma06;
+
+        tCritMain = formatTimeToCrit(vNow, vCrit, qNet);
+        const tCritPhon = formatTimeToCrit(phonVNow, phonVCrit, phonQNet);
+        const v8Don = clamp(vNow + qNet * 8, 0, st.tankCap);
+        const v8Phon = clamp(phonVNow + phonQNet * 8, 0, phonCap);
+
+        document.getElementById("mm05AreaView").textContent = `${mm05AreaFlow.toFixed(1)} ลบ.ม./ชม.`;
+        document.getElementById("phonPctView").textContent = `${phonPct.toFixed(1)}%`;
+        document.getElementById("phonM3View").textContent = `${phonVNow.toFixed(0)} / ${phonCap} ลบ.ม.`;
+        document.getElementById("phonBarFill").style.width = `${phonPct}%`;
+
+        forecastObj = {
+          donHoursToCrit: tCritMain.hours,
+          donPct8h: +((v8Don / st.tankCap) * 100).toFixed(1),
+          phonHoursToCrit: tCritPhon.hours,
+          phonPct8h: +((v8Phon / phonCap) * 100).toFixed(1)
         };
-        phonZone = {
-          tankCap: phonCap,
-          pct: phonPct,
-          m3: +phonM3.toFixed(1),
-          qNet: +phonQNet.toFixed(1),
-          route: "MM-05 -> MM-05-01 -> DMA-06"
-        };
+
+        if (qNet < 0 || phonQNet < 0) {
+          const r1Don = calcAdjustment(rawWater, flows.mm05, vNow, vCrit, st.tankCap, 1);
+          const r3Don = calcAdjustment(rawWater, flows.mm05, vNow, vCrit, st.tankCap, 3);
+          const r1Phon = calcAdjustment(flows.mm05_01, flows.dma06, phonVNow, phonVCrit, phonCap, 1);
+          const r3Phon = calcAdjustment(flows.mm05_01, flows.dma06, phonVNow, phonVCrit, phonCap, 3);
+          recHtml = `
+            <div class="rec-box">
+              <h3>คำแนะนำปรับลดจ่ายน้ำ (ดอนหญ้านาง & พรเจริญ)</h3>
+              <div class="rec-grid">
+                <div><strong>ชม.ที่ 1:</strong> MM-05 = ${(flows.mm05 * r1Don.ratio).toFixed(1)} | MM-05-01 = ${(flows.mm05_01 * r1Don.ratio).toFixed(1)} | DMA-06 = ${(flows.dma06 * r1Phon.ratio).toFixed(1)} → คงเหลือ ดอนฯ ${r1Don.newPct.toFixed(1)}% / พรเจริญ ${r1Phon.newPct.toFixed(1)}%</div>
+                <div><strong>ชม.ที่ 3:</strong> MM-05 = ${(flows.mm05 * r3Don.ratio).toFixed(1)} | MM-05-01 = ${(flows.mm05_01 * r3Don.ratio).toFixed(1)} | DMA-06 = ${(flows.dma06 * r3Phon.ratio).toFixed(1)} → คงเหลือ ดอนฯ ${r3Don.newPct.toFixed(1)}% / พรเจริญ ${r3Phon.newPct.toFixed(1)}%</div>
+              </div>
+            </div>`;
+        }
+
+        extraRows = `
+          <div class="row-item"><span>จ่ายน้ำพื้นที่ MM-05 (คำนวณอัตโนมัติ)</span><strong>${mm05AreaFlow.toFixed(1)} ลบ.ม./ชม.</strong></div>
+          <div class="row-item"><span>ถังดอนหญ้านาง 8 ชม. / ถึงวิกฤต</span><strong>${((v8Don / st.tankCap) * 100).toFixed(1)}% • ${esc(tCritMain.text)}</strong></div>
+          <div class="row-item"><span>ถังพรเจริญ 8 ชม. / ถึงวิกฤต</span><strong>${((v8Phon / phonCap) * 100).toFixed(1)}% • ${esc(tCritPhon.text)}</strong></div>
+        `;
       }
 
-      let cls = "st-ok", label = "🟢 ปกติ (อยู่ในโซนควบคุม)", eta = "ทรงตัว";
-      if (pct < st.critLow) {
-        cls = "st-crit"; label = `🔴 วิกฤต (<${st.critLow}%) เร่งเติมน้ำทันที`; eta = "ต่ำกว่าเกณฑ์วิกฤต";
-      } else if (pct < st.ctrlLow) {
-        cls = "st-warn"; label = `🟡 ต่ำกว่าค่าควบคุม (<${st.ctrlLow}%)`;
-        eta = qNet < 0 ? `ถึง ${st.critLow}% ใน ~${((vNow - critM3) / Math.abs(qNet)).toFixed(1)} ชม.` : "กำลังเติมกลับ";
-      } else if (pct >= st.warnHigh && qNet > 0) {
-        cls = "st-high"; label = `🟠 เสี่ยงน้ำล้นถัง (≥${st.warnHigh}%)`;
-        eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
-      } else {
-        if (qNet > 0) eta = `เต็ม 100% ใน ~${(freeM3 / qNet).toFixed(1)} ชม.`;
-        else if (qNet < 0) eta = `ถึง ${st.ctrlLow}% ใน ~${((vNow - ctrlM3) / Math.abs(qNet)).toFixed(1)} ชม.`;
+      const isCrit = vNow <= vCrit || (tCritMain.hours !== null && tCritMain.hours < 3);
+      let cls = "st-ok", label = "🟢 ปกติ";
+      if (isCrit) {
+        cls = "st-crit"; label = "🔴 ตามสอบแก้ไข"; statusLevel = "ACTION";
+      } else if (qNet < 0 || (activeStation === "DON" && phonQNet < 0)) {
+        cls = "st-warn"; label = "🟡 เฝ้าระวัง"; statusLevel = "WATCH";
       }
 
       document.getElementById("pctView").textContent = `${pct.toFixed(1)}%`;
@@ -852,59 +1133,47 @@
 
       const rows = document.getElementById("summaryRows");
       rows.innerHTML = `
-        <div class="row-item"><span>วัน–เวลาตรวจวัด</span><strong>${esc(todayThai())} เวลา ${esc(tHHMM)} น.</strong></div>
-        <div class="row-item"><span>พื้นที่ว่างคงเหลือถึง 100%</span><strong>${esc(freeM3.toFixed(0))} ลบ.ม.</strong></div>
-        <div class="row-item"><span>อัตราสุทธิถังหลัก (Q_net)</span><strong>${esc((qNet >= 0 ? "+" : "") + qNet.toFixed(1))} ลบ.ม./ชม.</strong></div>
-        ${extraRowsHtml}
-        <div class="row-item"><span>คาดการณ์เวลา</span><strong>${esc(eta)}</strong></div>
+        <div class="row-item"><span>วัน–เวลาตรวจวัด</span><strong>${esc(todayThai())} ${esc(tHHMM)} น.</strong></div>
+        <div class="row-item"><span>อัตราจ่ายสุทธิถังหลัก (Q_net)</span><strong>${(qNet >= 0 ? "+" : "") + qNet.toFixed(1)} ลบ.ม./ชม.</strong></div>
+        ${extraRows}
         <div class="row-item"><span>ช่วงค่าไฟ TOU</span><strong>${esc(tou.label)}</strong></div>
-        <div class="row-item"><span>คำแนะนำ TOU</span><strong>${esc(tou.tip)}</strong></div>
-        <div class="row-item"><span>ตรวจสมดุลมาตร/โซน</span><strong>${esc(zoneCheck)}</strong></div>
       `;
-      rows.dataset.copy = [
+      document.getElementById("recContainer").innerHTML = recHtml;
+
+      const copyText = [
         `${st.icon} [${st.name}] ${label}`,
-        `ผู้บันทึก: รหัส ${sessionStaffCode} | เวลา: ${todayThai()} ${tHHMM} น.`,
-        `ระดับจริง: ${pct.toFixed(1)}% (${vNow.toFixed(0)}/${st.tankCap} ลบ.ม.) | ที่ว่าง ${freeM3.toFixed(0)} ลบ.ม.`,
-        `ถังดอนหญ้านาง: ${qNet >= 0 ? "+" : ""}${qNet.toFixed(1)} ลบ.ม./ชม. | ${eta}`,
-        mm05Split ? `จ่ายในพื้นที่ MM-05: ${mm05Split.remAfter501} (หักจ่ายออก ${mm05Split.mm05Out} → ${mm05Split.remAfterOutAnd501})` : "",
-        phonZone ? `ถังพรเจริญ 500 ลบ.ม.: ${phonZone.pct.toFixed(1)}% (${phonZone.m3} ลบ.ม.) | Q_net ${phonZone.qNet >= 0 ? "+" : ""}${phonZone.qNet}` : "",
-        `TOU: ${tou.label} | อ้างอิง: ${REF_DATES}`,
-        zoneCheck
+        `ผู้บันทึก: ${sessionStaffCode} | ${todayThai()} ${tHHMM} น.`,
+        `ระดับถังหลัก: ${pct.toFixed(1)}% (${vNow.toFixed(0)}/${st.tankCap} ลบ.ม.)`,
+        `Q_net: ${(qNet >= 0 ? "+" : "") + qNet.toFixed(1)} ลบ.ม./ชม. | วิกฤต: ${tCritMain.text}`,
+        activeStation === "DON" ? `พรเจริญ: ${Number(phonPct).toFixed(1)}% | จ่ายพื้นที่ MM-05: ${mm05AreaFlow.toFixed(1)}` : "",
+        `TOU: ${tou.label}`
       ].filter(Boolean).join("\n");
 
-      document.getElementById("touBadge").textContent = `TOU: ${tou.label}`;
-      return {
-        stationId: activeStation,
+      rows.dataset.copy = copyText;
+      lastEval = {
         measureDateTime: `${todayThai()} ${tHHMM}`,
         tankPct: pct,
-        tankCap: st.tankCap,
+        phonPct: activeStation === "DON" ? phonPct : "",
+        rawWater,
+        rawMode: st.hasRawWater ? rawMode : "NORMAL",
         qNet: +qNet.toFixed(1),
         statusLabel: label,
+        alertLevel: statusLevel,
         touLabel: tou.label,
-        refDateRange: REF_DATES,
-        flows: { ...flows, ...(mm05Split ? { mm05Split } : {}), ...(phonZone ? { phonZone } : {}) }
+        flows,
+        forecast: forecastObj
       };
+      return lastEval;
     }
 
     async function saveAndEval() {
-      if (isSaving) return;
-      const payload = evalCurrent();
-      if (!payload) return;
-      if (!sessionToken) {
-        showToast("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
-        goHome();
-        return;
-      }
-      if (!isValidGasUrl(API_URL)) {
-        showToast("รอตรวจสอบ: ยังไม่ได้ผูก URL API ที่ถูกต้อง");
-        return;
-      }
+      if (isSaving || !activeStation || !sessionToken) return;
+      const ev = evalCurrent();
+      if (!ev) return;
 
-      isSaving = true;
       const btn = document.getElementById("saveBtn");
-      const dockBtn = document.getElementById("dockSaveBtn");
-      if (btn) btn.disabled = true;
-      if (dockBtn) dockBtn.disabled = true;
+      isSaving = true;
+      if (btn) { btn.disabled = true; btn.textContent = "กำลังบันทึก..."; }
 
       try {
         const res = await fetch(API_URL, {
@@ -913,63 +1182,38 @@
           body: JSON.stringify({
             action: "save_log",
             sessionToken,
-            measureDateTime: payload.measureDateTime,
-            tankPct: payload.tankPct,
-            qNet: payload.qNet,
-            statusLabel: payload.statusLabel,
-            touLabel: payload.touLabel,
-            refDateRange: payload.refDateRange,
-            flows: payload.flows,
-            requestId: genRequestId()
+            requestId: genRequestId(),
+            ...ev
           })
         });
-
-        if (!res.ok) {
-          showToast(`บันทึกไม่สำเร็จ (HTTP ${res.status})`);
+        const data = await res.json();
+        if (!data || !data.ok) {
+          if (data?.error === "SESSION_EXPIRED") {
+            showToast("หมดเวลาใช้งาน กรุณาเข้าสู่ระบบใหม่");
+            goHome();
+            return;
+          }
+          showToast(data?.error === "DUPLICATE_REQUEST" ? "รอบนี้บันทึกไปแล้ว (กันซ้ำ)" : "บันทึกไม่สำเร็จ กรุณาตรวจตัวเลข");
           return;
         }
-
-        const data = await res.json();
-        if (data && data.ok) {
-          showToast(`บันทึกสำเร็จ: ${CONFIG[activeStation].name}`);
-        } else if (data?.error === "SESSION_EXPIRED") {
-          showToast("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
-          goHome();
-        } else {
-          showToast(`บันทึกไม่สำเร็จ (${data?.error || "ตรวจสอบข้อมูล"})`);
-        }
+        showToast(`บันทึกเรียบร้อย (${data.savedAt || ""})`);
       } catch (_) {
-        showToast("รอตรวจสอบ: ไม่สามารถยืนยันผลตอบกลับจากเซิร์ฟเวอร์");
+        showToast("ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่");
       } finally {
         isSaving = false;
-        if (btn) btn.disabled = false;
-        if (dockBtn) dockBtn.disabled = false;
+        if (btn) { btn.disabled = false; btn.textContent = "บันทึกข้อมูลรอบนี้"; }
       }
     }
 
-    function focusTank() {
-      const i = document.getElementById("in-pct");
-      i?.scrollIntoView({ behavior: "smooth", block: "center" });
-      i?.focus();
-    }
-
-    function copySummary() {
-      const txt = document.getElementById("summaryRows")?.dataset.copy || "";
-      navigator.clipboard?.writeText(txt);
-      showToast("คัดลอกข้อความสรุปแล้ว");
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 2600);
-    }
-
-    function tickClock() {
-      const d = new Date();
-      document.getElementById("clockText").textContent = `วันที่ ${todayThai()}`;
-      document.getElementById("touBadge").textContent = `TOU: ${getTOU(d).label}`;
+    async function copySummary() {
+      const text = document.getElementById("summaryRows")?.dataset.copy || "";
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("คัดลอกสรุปแล้ว");
+      } catch (_) {
+        showToast("คัดลอกไม่สำเร็จ");
+      }
     }
 
     document.querySelectorAll(".station-option").forEach(btn => {
@@ -978,11 +1222,18 @@
     document.getElementById("btnEnterStation")?.addEventListener("click", enterStation);
     document.getElementById("btnSwitch")?.addEventListener("click", goHome);
     document.getElementById("dockCopyBtn")?.addEventListener("click", copySummary);
-    document.getElementById("dockFocusBtn")?.addEventListener("click", focusTank);
     document.getElementById("dockSaveBtn")?.addEventListener("click", saveAndEval);
+    document.getElementById("dockFocusBtn")?.addEventListener("click", () => {
+      document.getElementById("in-pct")?.focus();
+    });
 
-    tickClock();
-    setInterval(tickClock, 30000);
+    function updateClock() {
+      const tou = getTOU(new Date());
+      document.getElementById("clockText").textContent = `วันที่ ${todayThai()} เวลา ${nowTimeHHMM()} น.`;
+      document.getElementById("touBadge").textContent = `ช่วงค่าไฟ: ${tou.label.split(" ")[0]}`;
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
   </script>
 </body>
 </html>
